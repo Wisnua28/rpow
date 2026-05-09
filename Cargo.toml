@@ -1,0 +1,73 @@
+[package]
+name = "rpow-miner"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+authors = ["rpow-miner contributors"]
+description = "Production-grade CPU miner for rpow2.com"
+license = "MIT"
+repository = "https://github.com/Wisnua28/rpow"
+readme = "README.md"
+
+[[bin]]
+name = "rpow-miner"
+path = "src/main.rs"
+
+[profile.release]
+# Aggressive optimization for the hash-loop hot path; single codegen unit lets
+# LLVM inline SHA-256 aggressively. `lto = "thin"` keeps link times reasonable
+# on small VPSes.
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+debug = false
+
+[dependencies]
+# Async runtime. `rt-multi-thread` is used by reqwest; the hashing uses OS
+# threads (not tokio tasks) to keep CPU-bound work off the reactor.
+tokio = { version = "1.40", default-features = false, features = [
+    "rt-multi-thread",
+    "macros",
+    "signal",
+    "time",
+    "sync",
+    "io-util",
+    "net",
+] }
+
+# HTTP client. rustls => no OpenSSL dependency, simpler VPS builds.
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls",
+    "json",
+    "gzip",
+] }
+
+# JSON
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# SHA-256 with asm/SIMD feature detection.
+sha2 = "0.10"
+
+# Hex decode for nonce_prefix.
+hex = "0.4"
+
+# Logging.
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# Minimal .env support. Only used to populate `std::env` at startup.
+dotenvy = "0.15"
+
+# Number of logical CPUs for default thread count.
+num_cpus = "1.16"
+
+# Small, no-std-friendly RNG for backoff jitter (avoids pulling in getrandom
+# defaults on weird targets).
+fastrand = "2"
+
+# Error handling.
+anyhow = "1"
+thiserror = "1"

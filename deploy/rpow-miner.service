@@ -1,0 +1,57 @@
+[Unit]
+Description=rpow2.com CPU miner
+Documentation=https://github.com/Wisnua28/rpow
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rpow
+Group=rpow
+WorkingDirectory=/opt/rpow-miner
+EnvironmentFile=/opt/rpow-miner/.env
+ExecStart=/opt/rpow-miner/target/release/rpow-miner
+
+# Resource / scheduling policy: keep the miner out of the way of the rest of
+# the VPS. `IOSchedulingClass=idle` + `Nice=19` + `CPUWeight=50` means this
+# process yields quickly under any other real load.
+Nice=19
+CPUWeight=50
+IOSchedulingClass=idle
+
+# Restart policy: always come back, but slow down if we're crash-looping so
+# we don't hammer the API or fill journald.
+Restart=always
+RestartSec=5s
+StartLimitIntervalSec=600
+StartLimitBurst=20
+
+# Hardening — the miner only needs outbound HTTPS.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallArchitectures=native
+ReadWritePaths=/opt/rpow-miner
+
+# Reasonable open-file limit (rustls + http2 keeps this very small anyway).
+LimitNOFILE=4096
+
+# Journal is the default sink; keep lines short.
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rpow-miner
+
+[Install]
+WantedBy=multi-user.target
